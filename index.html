@@ -168,6 +168,12 @@
                     <span>لوحة الشرف والأوسمة</span>
                 </button>
                 <!-- STRICTLY HIDDEN FROM STUDENTS -->
+                <button type="button" onclick="switchTab('exams')" id="nav-exams"
+                    class="nav-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold text-slate-300 hover:bg-slate-800 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-signature text-amber-400"></i>
+                    <span>الاختبارات</span>
+                    <span id="navExamsCount" class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px]">0</span>
+                </button>
                 <button type="button" onclick="switchTab('teacher')" id="nav-teacher" style="display:none;"
                     class="nav-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold text-amber-300 bg-amber-500/15 border border-gold-500/40 hover:bg-amber-500/25 transition items-center gap-1.5">
                     <i class="fa-solid fa-user-tie"></i>
@@ -309,6 +315,20 @@
         </section>
 
         <!-- ==================== TAB 5: TEACHER / PRINCIPAL DASHBOARD (STRICTLY PROTECTED) ==================== -->
+        <!-- ==================== TAB: STUDENT EXAMS (PUBLISHED ONLY) ==================== -->
+        <section id="tab-exams" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg sm:text-2xl font-black text-white flex items-center gap-2">
+                        <i class="fa-solid fa-file-signature text-gold-400"></i>
+                        <span>الاختبارات النهائية الشاملة (مادة لغتي)</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">تظهر هنا الاختبارات التي أرسلها لك أستاذ وائل — لكل اختبار محاولة واحدة وتصحيح فوري!</p>
+                </div>
+            </div>
+            <div id="studentExamsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
         <section id="tab-teacher" class="hidden space-y-5">
             <!-- Admin Header -->
             <div class="rounded-3xl p-4 sm:p-5 bg-gradient-to-l from-slate-900 to-navy-700 border border-gold-500/35 flex flex-wrap items-center justify-between gap-3">
@@ -660,6 +680,45 @@
                     </button>
                 </div>
                 <div id="adminHomeworksList" class="space-y-2 max-h-[380px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- ==================== TEACHER COMPREHENSIVE EXAMS (10 MODELS) ==================== -->
+            <div id="teacherExamsCard" class="glass-card rounded-2xl p-4 sm:p-5 border border-gold-500/45 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-gold-400 flex items-center gap-2">
+                            <i class="fa-solid fa-file-signature text-lg"></i>
+                            <span>الاختبارات النهائية الشاملة (<span id="adminExamsCount">0</span> نموذج)</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">
+                            الاختبارات غير المُرسلة تظهر <span class="text-amber-300 font-bold">عند المعلم فقط</span>. اضغط <span class="text-emerald-300 font-bold">«إرسال للطلاب الآن»</span> لتظهر فوراً في حسابات الطلبة.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="openExamEditorModal(null)"
+                            class="teacher-only-block px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>+ إضافة اختبار جديد</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- List of Exam Models -->
+                <div id="adminExamsList" class="space-y-2.5 max-h-[500px] overflow-y-auto pr-1"></div>
+
+                <!-- Exam Results Panel -->
+                <div class="pt-4 border-t border-slate-800 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs sm:text-sm font-black text-sky-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-chart-column"></i>
+                            <span>نتائج الطلاب في الاختبارات (<span id="adminExamResultsCount">0</span>)</span>
+                        </h4>
+                        <select id="adminExamResultsFilter" onchange="renderAdminExamResults()" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1 text-[11px] text-white font-bold">
+                            <option value="all">كل الاختبارات</option>
+                        </select>
+                    </div>
+                    <div id="adminExamResultsList" class="space-y-2 max-h-[380px] overflow-y-auto pr-1"></div>
+                </div>
             </div>
 
             <!-- Student Submissions Review Section -->
@@ -1139,6 +1198,67 @@
     <!-- 12. Lightbox Image Zoom Modal -->
     <div id="modalLightbox" class="hidden fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-3" onclick="closeModal('modalLightbox')">
         <img id="lightboxImg" src="" alt="معاينة" class="max-w-full max-h-[90vh] rounded-2xl shadow-2xl border border-slate-700">
+    </div>
+
+    <!-- Modal: Solve Exam (Student) -->
+    <div id="modalSolveExam" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2.5 overflow-y-auto">
+        <div class="bg-navy-800 border border-gold-500/45 rounded-3xl w-full max-w-2xl p-4 sm:p-6 space-y-4 my-auto max-h-[94vh] overflow-y-auto shadow-2xl">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+                <div>
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-gold-500/20 text-gold-300 text-[10px] font-black mb-1">اختبار شامل — محاولة واحدة</span>
+                    <h3 id="solveExamTitle" class="text-base sm:text-lg font-black text-white"></h3>
+                </div>
+                <button type="button" onclick="closeModal('modalSolveExam')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 shrink-0">✕</button>
+            </div>
+            <div id="solveExamQuestionsArea" class="space-y-4"></div>
+            <div id="solveExamResultBox" class="hidden p-4 rounded-2xl text-center space-y-1.5"></div>
+            <button type="button" id="submitFinalExamBtn" onclick="submitFinalExam()"
+                class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-navy-950 font-black text-sm shadow-lg flex items-center justify-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>اعتماد إجابات الاختبار وإرسال النتيجة للأستاذ وائل</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal: Add / Edit Exam (Teacher) -->
+    <div id="modalExamEditor" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2.5 overflow-y-auto">
+        <div class="bg-navy-800 border border-emerald-500/45 rounded-3xl w-full max-w-2xl p-4 sm:p-6 space-y-4 my-auto max-h-[94vh] overflow-y-auto shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 id="examEditorModalTitle" class="text-base font-black text-emerald-400">✏️ تعديل الاختبار</h3>
+                <button type="button" onclick="closeModal('modalExamEditor')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300">✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-slate-300 mb-1">عنوان الاختبار:</label>
+                    <input type="text" id="examEditTitle" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">الزمن (بالدقائق):</label>
+                    <input type="number" id="examEditDuration" min="5" max="180" value="40" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white text-center font-bold">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">وصف الاختبار:</label>
+                <input type="text" id="examEditDesc" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white">
+            </div>
+
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black text-gold-400">أسئلة الاختبار:</span>
+                    <button type="button" onclick="addQuestionToEditor()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-black">+ إضافة سؤال</button>
+                </div>
+                <div id="examEditQuestionsList" class="space-y-3"></div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
+                <button type="button" onclick="saveExamFromEditor(false)" class="flex-1 min-w-[160px] py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm">
+                    💾 حفظ كمسودة (عند المعلم فقط)
+                </button>
+                <button type="button" onclick="saveExamFromEditor(true)" class="flex-1 min-w-[160px] py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm shadow">
+                    📤 حفظ وإرسال للطلاب الآن
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- Toast Notification -->
@@ -5368,6 +5488,505 @@ window.cleanupGradedSubmissions = function() {
         }
     );
 };
+</script>
+
+
+<script>
+/* ==================== COMPREHENSIVE EXAMS MODULE (10 MODELS) ==================== */
+(function initAlawaelExamsModule() {
+    const DEFAULT_TEN_EXAMS = [{"id": "exam_model_1", "title": "الاختبار النهائي الشامل — النموذج (١)", "description": "أشكال الحروف، حروف المد، ترتيب الكلمات، التاء المربوطة والمفتوحة، والتحليل الصوتي.", "duration": 40, "published": false, "questions": [{"q": "ما الحرف المشترك في الكلمات: (نُجُومٌ - المَسْجِدِ - جُبْنٌ - جَارٌ)؟", "options": ["ج", "ن", "م", "س"], "correct": 0}, {"q": "ما حرف المد المناسب في كلمة (كَبِيرٌ)؟", "options": ["الألف (ا)", "الواو (و)", "الياء (ي)", "لا يوجد مد"], "correct": 2}, {"q": "ما حرف المد المناسب في كلمة (طَارَ)؟", "options": ["الألف (ا)", "الواو (و)", "الياء (ي)", "الفتحة"], "correct": 0}, {"q": "ما الترتيب الصحيح للحروف (قَ - لَ - مُ) لتكوين كلمة؟", "options": ["لَقَمُ", "قَلَمُ", "مَلَقُ", "قَمَلُ"], "correct": 1}, {"q": "ما الترتيب الصحيح للكلمات (إِشَارَةَ - يَحْتَرِمُ - الْمُرُورِ - أَبِي)؟", "options": ["يَحْتَرِمُ الْمُرُورِ أَبِي إِشَارَةَ", "أَبِي يَحْتَرِمُ إِشَارَةَ الْمُرُورِ", "إِشَارَةَ الْمُرُورِ يَحْتَرِمُ أَبِي", "الْمُرُورِ أَبِي إِشَارَةَ يَحْتَرِمُ"], "correct": 1}, {"q": "اختر الشكل الصحيح للتاء في آخر كلمة (وَرْدَ...):", "options": ["ت", "ـت", "ة", "ـة"], "correct": 2}, {"q": "اختر الشكل الصحيح للتاء في آخر كلمة (مَدْرَسَ...):", "options": ["ت", "ـة", "ة", "ـت"], "correct": 1}, {"q": "ما اسم الإشارة المناسب لكلمة (شَجَرَةٌ)؟", "options": ["هَذَا", "هَذِهِ", "هُوَ", "هِيَ"], "correct": 1}, {"q": "ما الضمير المناسب للجملة: (...... يَرْسُمُ لَوْحَةً)؟", "options": ["هِيَ", "هُوَ", "هَذِهِ", "نَحْنُ"], "correct": 1}, {"q": "جملة (تَقْرَأُ نُورَةُ قِصَّةً) هي:", "options": ["جملة اسمية", "جملة فعلية", "أسلوب نداء", "أسلوب دعاء"], "correct": 1}]}, {"id": "exam_model_2", "title": "الاختبار النهائي الشامل — النموذج (٢)", "description": "الحرف الأول من الكلمة، الأصوات القصيرة والطويلة، الحرف المشترك، الضمائر، والتحليل.", "duration": 40, "published": false, "questions": [{"q": "ما الحرف الأول في كلمة (فِيلٌ)؟", "options": ["ب", "ف", "ق", "م"], "correct": 1}, {"q": "ما الحرف الأول في كلمة (صَقْرٌ)؟", "options": ["ر", "س", "ص", "ش"], "correct": 2}, {"q": "ما الحرف المشترك في الكلمات (سَجَدَ - مَسَحَ - شَمْسٌ - جَرَسٌ)؟", "options": ["م", "س", "ج", "د"], "correct": 1}, {"q": "ما الحرف المشترك في الكلمات (فِيلٌ - طِفْلٌ - صَفٌّ - صُوفٌ)؟", "options": ["ف", "ص", "ط", "ل"], "correct": 0}, {"q": "اختر الحرف المناسب لإكمال كلمة (مَدْرَسَ...):", "options": ["ت", "ـة", "ة", "ـت"], "correct": 1}, {"q": "اختر الحرف المناسب لإكمال كلمة (صَوْ...):", "options": ["ت", "ة", "ـة", "ب"], "correct": 0}, {"q": "ما الترتيب الصحيح للكلمات (أُحِبُّ - أَنَا - مَدْرَسَتِي)؟", "options": ["مَدْرَسَتِي أَنَا أُحِبُّ", "أَنَا أُحِبُّ مَدْرَسَتِي", "أُحِبُّ مَدْرَسَتِي أَنَا", "أَنَا مَدْرَسَتِي أُحِبُّ"], "correct": 1}, {"q": "ما الضمير المناسب للجملة: (...... تَغْسِلُ يَدَيْهَا)؟", "options": ["هُوَ", "هِيَ", "أَنَا", "نَحْنُ"], "correct": 1}, {"q": "ما الضمير المناسب للجملة: (...... أُسْرَةٌ)؟", "options": ["أَنَا", "نَحْنُ", "هُوَ", "هَذَا"], "correct": 1}, {"q": "ما التحليل الصحيح لكلمة (لَيْمُونٌ)؟", "options": ["لَيْ / مُو / نٌ", "لَ / يْ / مُو / نٌ", "لَيْمُ / و / نٌ", "لَ / يْمُ / ونٌ"], "correct": 0}]}, {"id": "exam_model_3", "title": "الاختبار النهائي الشامل — النموذج (٣)", "description": "تصنيف الكلمات، التحليل الصوتي، الضمائر، وأسلوب النهي.", "duration": 40, "published": false, "questions": [{"q": "أي كلمة تبدأ بحرف القاف (ق)؟", "options": ["لَبَنٌ", "قَلَمٌ", "لَحْمٌ", "نَمْلٌ"], "correct": 1}, {"q": "أي كلمة تبدأ بحرف اللام (ل)؟", "options": ["قَفَزَ", "قَمَرٌ", "لَبَنٌ", "بَيْتٌ"], "correct": 2}, {"q": "ما التحليل الصحيح لكلمة (حَمَلَ)؟", "options": ["حَمْ / لَ", "حَ / مَ / لَ", "حَ / مَلَ", "حَمَلَ"], "correct": 1}, {"q": "ما التحليل الصحيح لكلمة (طُيُورٌ)؟", "options": ["طُ / يُو / رٌ", "طُيُ / و / رٌ", "طُ / يُ / ورٌ", "طُيْ / رٌ"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (أَبْرَاجُ)؟", "options": ["أَبْ / رَا / جُ", "أَ / بْرَا / جُ", "أَبْرَ / ا / جُ", "أَ / بْ / رَا / جُ"], "correct": 0}, {"q": "اختر التاء المناسبة لكلمة (مَدِينـ...):", "options": ["ت", "ة", "ـة", "ه"], "correct": 2}, {"q": "اختر التاء المناسبة لكلمة (حُجْرَ...):", "options": ["ت", "ة", "ـة", "د"], "correct": 1}, {"q": "أسلوب (لَا تَكْتُبْ عَلَى الْجِدَارِ) يسمى:", "options": ["أسلوب نداء", "أسلوب دعاء", "أسلوب نهي", "جملة اسمية"], "correct": 2}, {"q": "اختر الصوت الطويل لحرف (ن) بالواو:", "options": ["نَا", "نُو", "نِي", "نُ"], "correct": 1}, {"q": "اختر الصوت الطويل لحرف (أ) بالياء:", "options": ["آ", "أُو", "إِي", "أَ"], "correct": 2}]}, {"id": "exam_model_4", "title": "الاختبار النهائي الشامل — النموذج (٤) البديل", "description": "الاختبار النهائي البديل: المدود، ترتيب الحروف والجمل، التاء، وأسماء الإشارة.", "duration": 40, "published": false, "questions": [{"q": "ما حرف المد في كلمة (أَمِيرٌ)؟", "options": ["ا", "و", "ي", "أ"], "correct": 2}, {"q": "ما حرف المد في كلمة (نُمُورٌ)؟", "options": ["ا", "و", "ي", "ن"], "correct": 1}, {"q": "ما الحرف المشترك في الكلمات (قُمَاشٌ - شِبْلٌ - بُشْرَى - نَشِيطٌ)؟", "options": ["ق", "ش", "ب", "ن"], "correct": 1}, {"q": "ما الترتيب الصحيح للحروف (قَ - فَ - زَ)؟", "options": ["فَقَزَ", "قَفَزَ", "زَقَفَ", "قَزَفَ"], "correct": 1}, {"q": "ما الترتيب الصحيح للكلمات (مِنَ - اشْتَرَى - الْمَتْجَرِ - مُحَمَّدٌ)؟", "options": ["اشْتَرَى مُحَمَّدٌ مِنَ الْمَتْجَرِ", "مُحَمَّدٌ مِنَ اشْتَرَى الْمَتْجَرِ", "الْمَتْجَرِ اشْتَرَى مُحَمَّدٌ مِنَ", "مِنَ الْمَتْجَرِ مُحَمَّدٌ اشْتَرَى"], "correct": 0}, {"q": "اختر التاء المناسبة لكلمة (وَرَقَـ...):", "options": ["ت", "ـة", "ة", "ـت"], "correct": 1}, {"q": "اختر التاء المناسبة لكلمة (بَيْـ...):", "options": ["ت", "ـة", "ة", "ن"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (مِيزَانٌ)؟", "options": ["مِي / زَا / نٌ", "مِ / يْزَا / نٌ", "مِيزَ / ا / نٌ", "مِ / زَا / نٌ"], "correct": 0}, {"q": "ما اسم الإشارة المناسب لكلمة (مَوْزٌ)؟", "options": ["هَذَا", "هَذِهِ", "هُوَ", "هِيَ"], "correct": 0}, {"q": "جملة (الْحَدِيقَةُ وَاسِعَةٌ) هي:", "options": ["جملة فعلية", "جملة اسمية", "أسلوب نداء", "أسلوب دعاء"], "correct": 1}]}, {"id": "exam_model_5", "title": "الاختبار النهائي الشامل — النموذج (٥)", "description": "أشكال الحروف، تركيب الكلمات، الحرف المشترك، وتحليل الكلمات إلى مقاطع.", "duration": 40, "published": false, "questions": [{"q": "ما الترتيب الصحيح للحروف (قُ - فْ - لُ)؟", "options": ["فُقْلُ", "قُفْلُ", "لُقْفُ", "قُلْفُ"], "correct": 1}, {"q": "ما الترتيب الصحيح للحروف (طَ - رَ - دَ)؟", "options": ["رَطَدَ", "طَرَدَ", "دَرَطَ", "طَدَرَ"], "correct": 1}, {"q": "ما الترتيب الصحيح للكلمات (الْفِيلَ - بَدْرٌ - صَادَ)؟", "options": ["بَدْرٌ الْفِيلَ صَادَ", "صَادَ بَدْرٌ الْفِيلَ", "الْفِيلَ صَادَ بَدْرٌ", "صَادَ الْفِيلَ بَدْرٌ"], "correct": 1}, {"q": "ما التحليل الصحيح لكلمة (جَرَسٌ)؟", "options": ["جَرْ / سٌ", "جَ / رَ / سٌ", "جَ / رَسٌ", "جَرَسٌ"], "correct": 1}, {"q": "ما التحليل الصحيح لكلمة (أُسْرَتِي)؟", "options": ["أُسْ / رَ / تِي", "أُ / سْ / رَ / تِي", "أُسْرَ / تِي", "أُ / سْرَ / تِي"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (حَاسُوبُ)؟", "options": ["حَا / سُو / بُ", "حَ / اسُو / بُ", "حَا / سُ / وبُ", "حَاسْ / بُ"], "correct": 0}, {"q": "ما الحرف المشترك في الكلمات (جَيْشٌ - نَشَرَ - شَجَرٌ)؟", "options": ["ج", "ش", "ر", "ن"], "correct": 1}, {"q": "ما الحرف المشترك في الكلمات (وَزَنَ - زَحَمَ - نَزَلَ)؟", "options": ["ن", "ز", "و", "م"], "correct": 1}, {"q": "ما اسم الإشارة المناسب لكلمة (نَحْلَةٌ)؟", "options": ["هَذَا", "هَذِهِ", "أَنْتَ", "نَحْنُ"], "correct": 1}, {"q": "ما الفعل المناسب للجملة: (...... نَاصِرٌ الْعَصِيرَ)؟", "options": ["طَرَقَ", "فَتَحَ", "شَرِبَ", "نَامَ"], "correct": 2}]}, {"id": "exam_model_6", "title": "الاختبار النهائي الشامل — النموذج (٦)", "description": "المقطع الساكن، التحليل الصوتي، إكمال المقاطع، وأسماء الإشارة.", "duration": 40, "published": false, "questions": [{"q": "ما المقطع الساكن في كلمة (مَوْزٌ)؟", "options": ["مَ", "مَوْ", "زٌ", "وْزٌ"], "correct": 1}, {"q": "ما المقطع الساكن في كلمة (حَبْلٌ)؟", "options": ["حَ", "حَبْ", "لٌ", "بْلٌ"], "correct": 1}, {"q": "ما المقطع الساكن في كلمة (قُفْلٌ)؟", "options": ["قُ", "قُفْ", "لٌ", "فْلٌ"], "correct": 1}, {"q": "ما المقطع الساكن في كلمة (نَحْلٌ)؟", "options": ["نَ", "نَحْ", "لٌ", "حْلٌ"], "correct": 1}, {"q": "ما المقطع الساكن في كلمة (شَمْسٌ)؟", "options": ["شَمْ", "مَسْ", "سٌ", "شَ"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (فُصُولٌ)؟", "options": ["فُ / صُو / لٌ", "فُصُ / و / لٌ", "فُ / صُ / ولٌ", "فُصْ / لٌ"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (حُسَامُ)؟", "options": ["حُ / سَا / مُ", "حُسْ / مُ", "حُسَ / ا / مُ", "حُ / سَ / امُ"], "correct": 0}, {"q": "ما المقطع الناقص في كلمة (غَـ...لٌ)؟", "options": ["زَا", "فِي", "لَا", "مَا"], "correct": 0}, {"q": "ما المقطع الناقص في كلمة (سَـ...رٌ)؟", "options": ["رِي", "زَا", "قُو", "لَا"], "correct": 0}, {"q": "ما المقطع الناقص في كلمة (ثَـ...ثَةٌ)؟", "options": ["لَا", "فِي", "نُو", "بَا"], "correct": 0}]}, {"id": "exam_model_7", "title": "الاختبار النهائي الشامل — النموذج (٧) الدور الثاني", "description": "اختبار الدور الثاني: الحرف الأول، الأصوات الطويلة، التاء، الضمائر، وترتيب الجمل.", "duration": 40, "published": false, "questions": [{"q": "ما الحرف الأول في كلمة (شَمْسٌ)؟", "options": ["ص", "ش", "ق", "س"], "correct": 1}, {"q": "ما الحرف الأول في كلمة (حُوتٌ)؟", "options": ["ح", "ب", "ن", "ج"], "correct": 0}, {"q": "ما الحرف الأول في كلمة (مَطَرٌ)؟", "options": ["ل", "ت", "م", "ن"], "correct": 2}, {"q": "ما الحرف المشترك في الكلمات (تِينٌ - مِتْرٌ - بَيْتٌ)؟", "options": ["ت", "ن", "ب", "م"], "correct": 0}, {"q": "ما الحرف المشترك في الكلمات (صَوْتٌ - صَفَرٌ - فَصْلٌ - مِقَصٌّ)؟", "options": ["ف", "ص", "ل", "س"], "correct": 1}, {"q": "اختر التاء المناسبة لكلمة (حَدِيقَـ...):", "options": ["ت", "ـة", "ة", "ـت"], "correct": 1}, {"q": "اختر التاء المناسبة لكلمة (تُو...):", "options": ["ت", "ة", "ـة", "ب"], "correct": 0}, {"q": "ما الضمير المناسب للجملة: (...... وَلَدٌ مُهَذَّبٌ)؟", "options": ["أَنْتِ", "أَنْتَ", "هِيَ", "نَحْنُ"], "correct": 1}, {"q": "ما الضمير المناسب للجملة: (...... بِنْتٌ مُهَذَّبَةٌ)؟", "options": ["أَنْتَ", "أَنْتِ", "هُوَ", "هَذَا"], "correct": 1}, {"q": "ما الترتيب الصحيح للكلمات (مُحَمَّدٌ - قَرَأَ - قِصَّةً)؟", "options": ["قِصَّةً قَرَأَ مُحَمَّدٌ", "قَرَأَ مُحَمَّدٌ قِصَّةً", "مُحَمَّدٌ قِصَّةً قَرَأَ", "قَرَأَ قِصَّةً مُحَمَّدٌ"], "correct": 1}]}, {"id": "exam_model_8", "title": "الاختبار النهائي الشامل — النموذج (٨) التراكيب", "description": "القراءة والكتابة، التراكيب اللغوية، أسماء الإشارة، والجملة الاسمية والفعلية.", "duration": 40, "published": false, "questions": [{"q": "ما الترتيب الصحيح للكلمات (أُحِبُّ - وَطَنِي - أَنَا)؟", "options": ["وَطَنِي أُحِبُّ أَنَا", "أَنَا أُحِبُّ وَطَنِي", "أُحِبُّ أَنَا وَطَنِي", "أَنَا وَطَنِي أُحِبُّ"], "correct": 1}, {"q": "جملة (تَزُورُ وِجْدَانُ نَجْرَانَ) هي:", "options": ["جملة اسمية", "جملة فعلية", "أسلوب نهي", "أسلوب نداء"], "correct": 1}, {"q": "جملة (أَبِي يَقْرَأُ) هي:", "options": ["جملة اسمية", "جملة فعلية", "أسلوب نهي", "أسلوب دعاء"], "correct": 0}, {"q": "أشير إلى أخي ياسر فأقول:", "options": ["هَذِهِ أَخِي يَاسِرٌ", "هَذَا أَخِي يَاسِرٌ", "هِيَ أَخِي يَاسِرٌ", "أَنْتِ أَخِي يَاسِرٌ"], "correct": 1}, {"q": "أشير إلى مدرستي فأقول:", "options": ["هَذَا مَدْرَسَتِي", "هَذِهِ مَدْرَسَتِي", "هُوَ مَدْرَسَتِي", "أَنْتَ مَدْرَسَتِي"], "correct": 1}, {"q": "جملة (يَاسِرٌ يَلْعَبُ بِالْكُرَةِ) هي:", "options": ["جملة اسمية", "جملة فعلية", "أسلوب نهي", "أسلوب نفي"], "correct": 0}, {"q": "أسلوب (لَا تَرْمِ الْقُمَامَةَ عَلَى الْأَرْضِ) هو:", "options": ["أسلوب نهي", "أسلوب نفي", "أسلوب دعاء", "جملة اسمية"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (فَرِحَ)؟", "options": ["فَرْ / حَ", "فَ / رِ / حَ", "فَ / رِحَ", "فَرِحَ"], "correct": 1}, {"q": "ما التحليل الصحيح لكلمة (صَامَ)؟", "options": ["صَا / مَ", "صَ / ا / مَ", "صَامَ", "صَ / مَ"], "correct": 0}, {"q": "الضمير الذي يستخدمه فواز ليتحدث عن نفسه هو:", "options": ["أَنَا", "نَحْنُ", "هُوَ", "هِيَ"], "correct": 0}]}, {"id": "exam_model_9", "title": "الاختبار النهائي الشامل — النموذج (٩) المدود والتحليل", "description": "المدود، التحليل الصوتي، الحرف المشترك، وترتيب الجمل.", "duration": 40, "published": false, "questions": [{"q": "ما حرف المد المناسب في كلمة (صَدِيقٌ)؟", "options": ["ا", "و", "ي", "أ"], "correct": 2}, {"q": "ما حرف المد المناسب في كلمة (نُورَةُ)؟", "options": ["ا", "و", "ي", "ه"], "correct": 1}, {"q": "ما حرف المد المناسب في كلمة (حَامِدٌ)؟", "options": ["ا", "و", "ي", "د"], "correct": 0}, {"q": "ما المقطع الساكن في كلمة (قُرْآنٌ)؟", "options": ["قُ", "قُرْ", "آ", "نٌ"], "correct": 1}, {"q": "ما المقطع الساكن في كلمة (نَدْرُسُ)؟", "options": ["نَ", "نَدْ", "رُ", "سُ"], "correct": 1}, {"q": "ما التحليل الصحيح لكلمة (مَسْبَحٌ)؟", "options": ["مَسْ / بَ / حٌ", "مَ / سْبَ / حٌ", "مَسْبَ / حٌ", "مَ / سْ / بَ / حٌ"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (سَمِيرٌ)؟", "options": ["سَ / مِي / رٌ", "سَمْ / رٌ", "سَمِ / ي / رٌ", "سَ / مِ / يرٌ"], "correct": 0}, {"q": "ما الترتيب الصحيح للكلمات (مَاجِدٌ - صَلَّى - الْمَسْجِدِ - فِي)؟", "options": ["مَاجِدٌ فِي الْمَسْجِدِ صَلَّى", "صَلَّى مَاجِدٌ فِي الْمَسْجِدِ", "فِي الْمَسْجِدِ مَاجِدٌ صَلَّى", "الْمَسْجِدِ صَلَّى مَاجِدٌ فِي"], "correct": 1}, {"q": "ما اسم الإشارة المناسب لكلمة (سَيَّارَةٌ)؟", "options": ["هَذَا", "هَذِهِ", "هُوَ", "أَنْتَ"], "correct": 1}, {"q": "ما اسم الإشارة المناسب لكلمة (قَلَمٌ)؟", "options": ["هَذَا", "هَذِهِ", "هِيَ", "أَنْتِ"], "correct": 0}]}, {"id": "exam_model_10", "title": "الاختبار النهائي الشامل — النموذج (١٠) المراجعة الشاملة", "description": "مراجعة شاملة لجميع مهارات الفصل الدراسي الأول للصف الأول الابتدائي.", "duration": 45, "published": false, "questions": [{"q": "ما الحرف المشترك في الكلمات (جَزَرٌ - بُرْجٌ - حَجَرٌ - نَجْدٌ)؟", "options": ["ج", "ر", "ب", "د"], "correct": 0}, {"q": "ما الترتيب الصحيح للحروف (شَ - مُ - سُ)؟", "options": ["شَمْسُ", "سَمْشُ", "مَشْسُ", "شُسْمُ"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (صُنْدُوقُ)؟", "options": ["صُنْ / دُو / قُ", "صُ / نْدُ / وقُ", "صُنْدُ / وقُ", "صُ / نْ / دُو / قُ"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (مَدْرَسَةٌ)؟", "options": ["مَدْ / رَ / سَ / ةٌ", "مَ / دْرَ / سَةٌ", "مَدْرَ / سَ / ةٌ", "مَ / دْ / رَسَ / ةٌ"], "correct": 0}, {"q": "ما التحليل الصحيح لكلمة (قَطَارٌ)؟", "options": ["قَ / طَا / رٌ", "قَطْ / رٌ", "قَطَ / ا / رٌ", "قَ / طَ / ارٌ"], "correct": 0}, {"q": "ما المقطع الساكن في كلمة (رَسْمٌ)؟", "options": ["رَسْ", "سْمٌ", "رَ", "مٌ"], "correct": 0}, {"q": "ما المقطع الساكن في كلمة (قِرْدٌ)؟", "options": ["قِ", "قِرْ", "رْدٌ", "دٌ"], "correct": 1}, {"q": "اختر التاء المناسبة لكلمة (شَجَرَ...):", "options": ["ت", "ـة", "ة", "ـت"], "correct": 2}, {"q": "ما اسم الإشارة المناسب لكلمة (حَقِيبَةٌ)؟", "options": ["هَذَا", "هَذِهِ", "هُوَ", "أَنْتَ"], "correct": 1}, {"q": "أسلوب (اللَّهُمَّ احْفَظْ وَطَنِي) هو:", "options": ["أسلوب نداء", "أسلوب نهي", "أسلوب دعاء", "جملة اسمية"], "correct": 2}]}];
+    const EXAMS_STORAGE_KEY = 'alawael_ww1_exams_data_v1';
+    const EXAM_RESULTS_KEY = 'alawael_ww1_exam_results_v1';
+
+    let editingExamId = null;
+    let editorQuestionsDraft = [];
+    let currentSolvingExam = null;
+    let solvingExamAnswers = {};
+
+    function ensureExamsState() {
+        if (!Array.isArray(state.deletedExamIds)) state.deletedExamIds = [];
+        if (!Array.isArray(state.exams)) {
+            try {
+                const saved = localStorage.getItem(EXAMS_STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) state.exams = parsed;
+                }
+            } catch (e) {}
+        }
+        if (!Array.isArray(state.exams) || state.exams.length === 0) {
+            state.exams = JSON.parse(JSON.stringify(DEFAULT_TEN_EXAMS)).filter(e => !state.deletedExamIds.includes(String(e.id)));
+        }
+        if (!state.examResults || typeof state.examResults !== 'object') {
+            try {
+                const savedRes = localStorage.getItem(EXAM_RESULTS_KEY);
+                state.examResults = savedRes ? JSON.parse(savedRes) : {};
+            } catch (e) { state.examResults = {}; }
+        }
+    }
+
+    function saveExamsLocalAndCloud() {
+        try {
+            localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(state.exams || []));
+            localStorage.setItem(EXAM_RESULTS_KEY, JSON.stringify(state.examResults || {}));
+        } catch (e) {}
+        state.teacherRevision = Date.now();
+        if (typeof saveLocalState === 'function') saveLocalState();
+        if (typeof pushStateToCloud === 'function') pushStateToCloud();
+        try {
+            if (typeof firebase !== 'undefined') {
+                const app = firebase.apps.find(a => a.name === 'alawael_ww1_app');
+                if (app) {
+                    app.firestore().collection('alawael_ww1_portal').doc('exams_store').set({
+                        exams: state.exams || [],
+                        deletedExamIds: state.deletedExamIds || [],
+                        examResults: state.examResults || {},
+                        updatedAt: Date.now()
+                    }, { merge: true }).catch(() => {});
+                }
+            }
+        } catch (e) {}
+    }
+
+    // Override switchTab cleanly to support 'exams'
+    const origSwitchTab = window.switchTab;
+    window.switchTab = function(tab) {
+        ensureExamsState();
+        if (tab === 'exams') {
+            activeTab = 'exams';
+            ['home', 'homework', 'enrichment', 'honor', 'teacher', 'exams'].forEach(t => {
+                const sec = document.getElementById('tab-' + t);
+                const btn = document.getElementById('nav-' + t);
+                if (sec) sec.classList.toggle('hidden', t !== 'exams');
+                if (btn) btn.classList.toggle('tab-btn-active', t === 'exams');
+            });
+            renderStudentExamsTab();
+            window.scrollTo(0, 0);
+            return;
+        }
+        const exSec = document.getElementById('tab-exams');
+        const exBtn = document.getElementById('nav-exams');
+        if (exSec) exSec.classList.add('hidden');
+        if (exBtn) exBtn.classList.remove('tab-btn-active');
+        if (typeof origSwitchTab === 'function') origSwitchTab(tab);
+        if (tab === 'teacher' && state.isTeacherLoggedIn) {
+            renderAdminExamsSection();
+            renderAdminExamResults();
+        }
+    };
+
+    const origRenderHeaderState = window.renderHeaderState;
+    window.renderHeaderState = function() {
+        ensureExamsState();
+        if (typeof origRenderHeaderState === 'function') origRenderHeaderState();
+        const badge = document.getElementById('navExamsCount');
+        if (badge) {
+            const publishedCount = (state.exams || []).filter(e => e.published).length;
+            badge.textContent = publishedCount;
+        }
+    };
+
+    const origRenderTeacherDashboard = window.renderTeacherDashboard;
+    window.renderTeacherDashboard = function() {
+        ensureExamsState();
+        if (typeof origRenderTeacherDashboard === 'function') origRenderTeacherDashboard();
+        renderAdminExamsSection();
+        renderAdminExamResults();
+    };
+
+    window.renderStudentExamsTab = function() {
+        ensureExamsState();
+        const container = document.getElementById('studentExamsListContainer');
+        if (!container) return;
+        const published = (state.exams || []).filter(e => e.published);
+        const currentStudent = (state.students || []).find(s => String(s.id) === String(state.currentStudentId));
+
+        if (published.length === 0) {
+            container.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-slate-400 text-sm">
+                لا توجد اختبارات مرسلة من أستاذ وائل حالياً. عند إرسال المعلم لأي اختبار سيظهر لك هنا مباشرة!
+            </div>`;
+            return;
+        }
+
+        container.innerHTML = published.map(ex => {
+            const resKey = currentStudent ? `${currentStudent.id}__${ex.id}` : null;
+            const existingRes = (resKey && state.examResults && state.examResults[resKey]) ? state.examResults[resKey] : null;
+            const actionHtml = existingRes
+                ? `<div class="w-full py-2.5 px-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs font-black text-center">
+                        ✅ تم إتمام الاختبار — درجتك: ${existingRes.score}/${existingRes.total} (${existingRes.percent}%)
+                   </div>`
+                : `<button type="button" onclick="openSolveExamModal('${ex.id}')"
+                        class="w-full py-2.5 rounded-xl bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-navy-950 text-xs font-black shadow">
+                        ✏️ ابدأ الاختبار الآن (محاولة واحدة)
+                   </button>`;
+
+            return `
+                <div class="glass-card rounded-2xl p-4 flex flex-col justify-between gap-3 border border-gold-500/35 hover:border-gold-400 transition">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full bg-gold-500/20 text-gold-300 text-[10px] font-black">📝 ${ex.questions.length} سؤال</span>
+                            <span class="text-[10px] text-slate-400 font-bold">⏱️ ${ex.duration || 40} دقيقة</span>
+                        </div>
+                        <h3 class="text-sm sm:text-base font-black text-white">${escapeHtml(ex.title)}</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(ex.description || '')}</p>
+                    </div>
+                    ${actionHtml}
+                </div>
+            `;
+        }).join('');
+    };
+
+    window.openSolveExamModal = function(examId) {
+        ensureExamsState();
+        const std = (state.students || []).find(s => String(s.id) === String(state.currentStudentId));
+        if (!std) {
+            showToast('الرجاء تسجيل دخولك كطالب أولاً لأداء الاختبار!');
+            if (typeof openStudentLoginModal === 'function') openStudentLoginModal();
+            return;
+        }
+        const ex = (state.exams || []).find(e => String(e.id) === String(examId) && e.published);
+        if (!ex) return;
+        const resKey = `${std.id}__${ex.id}`;
+        if (state.examResults && state.examResults[resKey]) {
+            showToast('🔒 لقد قمت بأداء هذا الاختبار مسبقاً وتم رصد درجتك!');
+            return;
+        }
+
+        currentSolvingExam = ex;
+        solvingExamAnswers = {};
+        document.getElementById('solveExamTitle').textContent = ex.title;
+        document.getElementById('solveExamResultBox').classList.add('hidden');
+        const submitBtn = document.getElementById('submitFinalExamBtn');
+        submitBtn.disabled = false;
+        submitBtn.className = "w-full py-3.5 rounded-2xl bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-navy-950 font-black text-sm shadow-lg flex items-center justify-center gap-2";
+
+        const area = document.getElementById('solveExamQuestionsArea');
+        area.innerHTML = ex.questions.map((item, qIdx) => `
+            <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+                <div class="text-xs sm:text-sm font-black text-white leading-relaxed">
+                    <span class="inline-block px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 text-[11px] ml-1.5">${qIdx + 1}</span>
+                    ${escapeHtml(item.q)}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${(item.options || []).map((opt, oIdx) => `
+                        <button type="button" id="exOpt-${qIdx}-${oIdx}" onclick="selectExamAnswer(${qIdx}, ${oIdx})"
+                            class="ex-opt-q-${qIdx} p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border-2 border-slate-700 text-slate-100 text-xs sm:text-sm font-bold text-right transition">
+                            ${escapeHtml(opt)}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('');
+
+        openModal('modalSolveExam');
+    };
+
+    window.selectExamAnswer = function(qIdx, oIdx) {
+        solvingExamAnswers[qIdx] = oIdx;
+        document.querySelectorAll('.ex-opt-q-' + qIdx).forEach((btn, idx) => {
+            btn.className = `ex-opt-q-${qIdx} p-2.5 rounded-xl text-xs sm:text-sm font-bold text-right transition border-2 ` +
+                (idx === oIdx ? 'bg-sky-600 border-gold-400 text-white shadow' : 'bg-slate-950 border-slate-700 text-slate-200');
+        });
+    };
+
+    window.submitFinalExam = function() {
+        ensureExamsState();
+        const std = (state.students || []).find(s => String(s.id) === String(state.currentStudentId));
+        if (!std || !currentSolvingExam) return;
+        const total = currentSolvingExam.questions.length;
+        if (Object.keys(solvingExamAnswers).length < total) {
+            showToast(`الرجاء الإجابة على جميع الأسئلة (${Object.keys(solvingExamAnswers).length}/${total}) قبل الاعتماد!`);
+            return;
+        }
+        let score = 0;
+        currentSolvingExam.questions.forEach((q, idx) => {
+            if (Number(solvingExamAnswers[idx]) === Number(q.correct)) score++;
+        });
+        const percent = Math.round((score / Math.max(1, total)) * 100);
+        const earnedStars = score;
+        const resKey = `${std.id}__${currentSolvingExam.id}`;
+        state.examResults[resKey] = {
+            studentId: String(std.id),
+            studentName: std.name,
+            examId: String(currentSolvingExam.id),
+            examTitle: currentSolvingExam.title,
+            score,
+            total,
+            percent,
+            earnedStars,
+            submittedAt: new Date().toLocaleString('ar-SA'),
+            submittedTs: Date.now()
+        };
+
+        std.stars = Number(std.stars || 0) + earnedStars;
+        std.peakStars = Math.max(Number(std.peakStars || 0), std.stars);
+        if (typeof reconcileStudentStars === 'function') reconcileStudentStars(std);
+        saveExamsLocalAndCloud();
+
+        const resBox = document.getElementById('solveExamResultBox');
+        resBox.classList.remove('hidden');
+        resBox.className = 'p-4 rounded-2xl bg-emerald-950/75 border border-emerald-500/50 text-center space-y-1.5';
+        resBox.innerHTML = `
+            <div class="text-lg font-black text-emerald-400">🎉 تم إرسال إجاباتك بنجاح يا بطل!</div>
+            <div class="text-sm font-black text-white">درجتك: ${score} من ${total} (${percent}%)</div>
+            <div class="text-xs font-bold text-gold-400">حصلت على ⭐ ${earnedStars} نجمة!</div>
+        `;
+        const submitBtn = document.getElementById('submitFinalExamBtn');
+        submitBtn.disabled = true;
+        submitBtn.className = "w-full py-3.5 rounded-2xl bg-slate-800 text-slate-400 border border-slate-700 font-bold text-xs cursor-not-allowed";
+
+        if (typeof playCelebrationChime === 'function') playCelebrationChime(true);
+        if (typeof speakArabicPraise === 'function') speakArabicPraise(`أحسنت يا بطل ${std.name}، حصلت على ${score} من ${total}`);
+        renderStudentExamsTab();
+        renderHeaderState();
+    };
+
+    window.renderAdminExamsSection = function() {
+        ensureExamsState();
+        const countEl = document.getElementById('adminExamsCount');
+        const listEl = document.getElementById('adminExamsList');
+        const filterEl = document.getElementById('adminExamResultsFilter');
+        const exams = state.exams || [];
+        if (countEl) countEl.textContent = exams.length;
+        if (filterEl) {
+            const prev = filterEl.value;
+            filterEl.innerHTML = '<option value="all">كل الاختبارات</option>' +
+                exams.map(e => `<option value="${e.id}">${escapeHtml(e.title)}</option>`).join('');
+            if (prev && (prev === 'all' || exams.some(e => String(e.id) === String(prev)))) filterEl.value = prev;
+        }
+        if (!listEl) return;
+        const isEditor = typeof canTeacherEdit === 'function' ? canTeacherEdit() : true;
+        if (exams.length === 0) {
+            listEl.innerHTML = `<div class="p-4 text-center text-slate-500 text-xs">لا توجد اختبارات حالياً.</div>`;
+            return;
+        }
+        listEl.innerHTML = exams.map(ex => {
+            const isPub = Boolean(ex.published);
+            const resCount = Object.values(state.examResults || {}).filter(r => String(r.examId) === String(ex.id)).length;
+            return `
+                <div class="p-3.5 rounded-2xl bg-slate-900/90 border ${isPub ? 'border-emerald-500/45' : 'border-amber-500/35'} flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="space-y-1 min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isPub ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">
+                                ${isPub ? '✅ مُرسل ويظهر للطلاب' : '🔒 مسودة (عند المعلم فقط)'}
+                            </span>
+                            <span class="text-[10px] text-slate-400 font-bold">${ex.questions.length} سؤال • ${ex.duration || 40} دقيقة</span>
+                            <span class="text-[10px] text-sky-400 font-bold">• ${resCount} نتيجة</span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(ex.title)}</div>
+                        <div class="text-[11px] text-slate-400 truncate">${escapeHtml(ex.description || '')}</div>
+                    </div>
+                    ${isEditor ? `
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="toggleExamPublish('${ex.id}')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-black shadow transition ${isPub ? 'bg-slate-700 hover:bg-slate-600 text-amber-300' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
+                            ${isPub ? '🔒 إخفاء عن الطلاب' : '📤 إرسال للطلاب الآن'}
+                        </button>
+                        <button type="button" onclick="openExamEditorModal('${ex.id}')"
+                            class="px-2.5 py-1.5 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/40 text-sky-300 text-xs font-bold">
+                            ✏️ تعديل
+                        </button>
+                        <button type="button" onclick="deleteExamModel('${ex.id}')"
+                            class="px-2.5 py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600/35 text-red-300 text-xs font-bold">
+                            🗑️
+                        </button>
+                    </div>` : ''}
+                </div>
+            `;
+        }).join('');
+    };
+
+    window.toggleExamPublish = function(examId) {
+        if (typeof requireTeacherEditPermission === 'function' && !requireTeacherEditPermission()) return;
+        const ex = (state.exams || []).find(e => String(e.id) === String(examId));
+        if (!ex) return;
+        ex.published = !ex.published;
+        saveExamsLocalAndCloud();
+        renderAdminExamsSection();
+        renderHeaderState();
+        showToast(ex.published ? `📤 تم إرسال «${ex.title}» وظهر الآن في حسابات الطلاب!` : `🔒 تم إخفاء «${ex.title}» عن الطلاب.`);
+    };
+
+    window.deleteExamModel = function(examId) {
+        if (typeof requireTeacherEditPermission === 'function' && !requireTeacherEditPermission()) return;
+        const ex = (state.exams || []).find(e => String(e.id) === String(examId));
+        if (!ex) return;
+        openConfirmModal('حذف الاختبار', `هل أنت متأكد من حذف «${ex.title}» نهائياً؟`, () => {
+            state.exams = (state.exams || []).filter(e => String(e.id) !== String(examId));
+            if (!state.deletedExamIds.includes(String(examId))) state.deletedExamIds.push(String(examId));
+            saveExamsLocalAndCloud();
+            renderAdminExamsSection();
+            renderHeaderState();
+            showToast('🗑️ تم حذف الاختبار');
+        });
+    };
+
+    window.openExamEditorModal = function(examId) {
+        if (typeof requireTeacherEditPermission === 'function' && !requireTeacherEditPermission()) return;
+        editingExamId = examId;
+        const ex = examId ? (state.exams || []).find(e => String(e.id) === String(examId)) : null;
+        document.getElementById('examEditorModalTitle').textContent = ex ? '✏️ تعديل الاختبار' : '➕ إضافة اختبار جديد';
+        document.getElementById('examEditTitle').value = ex ? ex.title : '';
+        document.getElementById('examEditDesc').value = ex ? (ex.description || '') : '';
+        document.getElementById('examEditDuration').value = ex ? (ex.duration || 40) : 40;
+        editorQuestionsDraft = ex ? JSON.parse(JSON.stringify(ex.questions || [])) : [
+            { q: '', options: ['', '', '', ''], correct: 0 }
+        ];
+        renderEditorQuestions();
+        openModal('modalExamEditor');
+    };
+
+    function renderEditorQuestions() {
+        const box = document.getElementById('examEditQuestionsList');
+        if (!box) return;
+        box.innerHTML = editorQuestionsDraft.map((item, i) => `
+            <div class="p-3 rounded-2xl bg-slate-900 border border-slate-700 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-black text-sky-400">السؤال ${i + 1}</span>
+                    <button type="button" onclick="removeQuestionFromEditor(${i})" class="text-xs text-red-400 font-bold">🗑️ حذف السؤال</button>
+                </div>
+                <input type="text" value="${escapeHtml(item.q || '')}" onchange="editorQuestionsDraft[${i}].q = this.value" placeholder="اكتب نص السؤال..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
+                <div class="grid grid-cols-2 gap-1.5">
+                    ${[0,1,2,3].map(oi => `
+                        <input type="text" value="${escapeHtml((item.options && item.options[oi]) || '')}" onchange="if(!editorQuestionsDraft[${i}].options) editorQuestionsDraft[${i}].options=['','','','']; editorQuestionsDraft[${i}].options[${oi}] = this.value" placeholder="الخيار ${oi + 1}" class="bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+                    `).join('')}
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-bold text-emerald-400">الإجابة الصحيحة:</span>
+                    <select onchange="editorQuestionsDraft[${i}].correct = Number(this.value)" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1 text-xs text-white">
+                        ${[0,1,2,3].map(oi => `<option value="${oi}" ${Number(item.correct) === oi ? 'selected' : ''}>الخيار ${oi + 1}</option>`).join('')}
+                    </select>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    window.addQuestionToEditor = function() {
+        editorQuestionsDraft.push({ q: '', options: ['', '', '', ''], correct: 0 });
+        renderEditorQuestions();
+    };
+
+    window.removeQuestionFromEditor = function(idx) {
+        if (editorQuestionsDraft.length <= 1) { showToast('يجب أن يحتوي الاختبار على سؤال واحد على الأقل'); return; }
+        editorQuestionsDraft.splice(idx, 1);
+        renderEditorQuestions();
+    };
+
+    window.saveExamFromEditor = function(publishNow) {
+        if (typeof requireTeacherEditPermission === 'function' && !requireTeacherEditPermission()) return;
+        const title = (document.getElementById('examEditTitle').value || '').trim();
+        const desc = (document.getElementById('examEditDesc').value || '').trim();
+        const duration = Math.max(5, parseInt(document.getElementById('examEditDuration').value || '40', 10) || 40);
+        if (!title) { showToast('اكتب عنوان الاختبار أولاً!'); return; }
+        const validQuestions = editorQuestionsDraft.filter(item => item.q && item.q.trim() !== '').map(item => ({
+            q: item.q.trim(),
+            options: (item.options || []).map(o => String(o || '').trim()),
+            correct: Number(item.correct || 0)
+        }));
+        if (validQuestions.length === 0) { showToast('أضف سؤالاً واحداً على الأقل!'); return; }
+
+        if (editingExamId) {
+            const ex = (state.exams || []).find(e => String(e.id) === String(editingExamId));
+            if (ex) {
+                ex.title = title;
+                ex.description = desc;
+                ex.duration = duration;
+                ex.questions = validQuestions;
+                if (publishNow) ex.published = true;
+            }
+        } else {
+            state.exams.unshift({
+                id: 'exam_custom_' + Date.now(),
+                title,
+                description: desc,
+                duration,
+                published: Boolean(publishNow),
+                questions: validQuestions
+            });
+        }
+        closeModal('modalExamEditor');
+        saveExamsLocalAndCloud();
+        renderAdminExamsSection();
+        renderHeaderState();
+        showToast(publishNow ? '📤 تم حفظ الاختبار وإرساله للطلاب الآن!' : '💾 تم حفظ الاختبار كمسودة عند المعلم فقط!');
+    };
+
+    window.renderAdminExamResults = function() {
+        ensureExamsState();
+        const listEl = document.getElementById('adminExamResultsList');
+        const countEl = document.getElementById('adminExamResultsCount');
+        const filterVal = (document.getElementById('adminExamResultsFilter') || { value: 'all' }).value;
+        if (!listEl) return;
+
+        let arr = Object.values(state.examResults || {});
+        if (filterVal !== 'all') arr = arr.filter(r => String(r.examId) === String(filterVal));
+        arr.sort((a, b) => (b.submittedTs || 0) - (a.submittedTs || 0));
+        if (countEl) countEl.textContent = arr.length;
+
+        if (arr.length === 0) {
+            listEl.innerHTML = `<div class="p-4 text-center text-slate-500 text-xs">لا توجد نتائج اختبارات مرسلة من الطلاب حتى الآن.</div>`;
+            return;
+        }
+        listEl.innerHTML = arr.map(r => `
+            <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="text-xs sm:text-sm font-black text-white">${escapeHtml(r.studentName || 'طالب')}</div>
+                    <div class="text-[11px] text-sky-400">${escapeHtml(r.examTitle || r.examId)} • <span class="text-slate-400">${escapeHtml(r.submittedAt || '')}</span></div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="px-3 py-1 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-black">
+                        ${r.score}/${r.total} (${r.percent}%)
+                    </span>
+                    <button type="button" onclick="allowExamRetake('${r.studentId}', '${r.examId}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-bold">🔄 إعادة</button>
+                </div>
+            </div>
+        `).join('');
+    };
+
+    window.allowExamRetake = function(studentId, examId) {
+        if (typeof requireTeacherEditPermission === 'function' && !requireTeacherEditPermission()) return;
+        const key = `${studentId}__${examId}`;
+        if (state.examResults && state.examResults[key]) {
+            delete state.examResults[key];
+            saveExamsLocalAndCloud();
+            renderAdminExamResults();
+            renderAdminExamsSection();
+            showToast('🔄 تمت إتاحة إعادة الاختبار للطالب');
+        }
+    };
+
+    // Sync exams from Firestore on boot
+    setTimeout(() => {
+        ensureExamsState();
+        renderHeaderState();
+        try {
+            if (typeof firebase !== 'undefined') {
+                const app = firebase.apps.find(a => a.name === 'alawael_ww1_app');
+                if (app) {
+                    app.firestore().collection('alawael_ww1_portal').doc('exams_store').onSnapshot(snap => {
+                        if (!snap.exists) return;
+                        const d = snap.data();
+                        if (d && Array.isArray(d.exams)) {
+                            state.exams = d.exams;
+                            if (Array.isArray(d.deletedExamIds)) state.deletedExamIds = d.deletedExamIds;
+                            if (d.examResults && typeof d.examResults === 'object') state.examResults = Object.assign({}, state.examResults || {}, d.examResults);
+                            try {
+                                localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(state.exams));
+                                localStorage.setItem(EXAM_RESULTS_KEY, JSON.stringify(state.examResults));
+                            } catch (e) {}
+                            renderHeaderState();
+                            if (activeTab === 'exams') renderStudentExamsTab();
+                            if (activeTab === 'teacher' && state.isTeacherLoggedIn) {
+                                renderAdminExamsSection();
+                                renderAdminExamResults();
+                            }
+                        }
+                    });
+                }
+            }
+        } catch (e) {}
+    }, 1200);
+})();
 </script>
 
 </body>

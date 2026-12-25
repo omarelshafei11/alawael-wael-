@@ -5539,11 +5539,14 @@ window.cleanupGradedSubmissions = function() {
 
     async function saveExamsLocalAndCloud() {
         ensureExamsState();
+        const nowTs = Date.now();
+        state.examsUpdatedAt = nowTs;
+        state.teacherRevision = nowTs;
         try {
             localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(state.exams || []));
             localStorage.setItem(EXAM_RESULTS_KEY, JSON.stringify(state.examResults || {}));
+            localStorage.setItem('alawael_ww1_exams_updated_at', String(nowTs));
         } catch (e) {}
-        state.teacherRevision = Date.now();
         if (typeof saveLocalState === 'function') saveLocalState();
         if (typeof pushStateToCloud === 'function') {
             try { await pushStateToCloud(); } catch (e) {}
@@ -5556,7 +5559,7 @@ window.cleanupGradedSubmissions = function() {
                         exams: state.exams || [],
                         deletedExamIds: state.deletedExamIds || [],
                         examResults: state.examResults || {},
-                        updatedAt: Date.now()
+                        updatedAt: nowTs
                     }, { merge: true });
                 }
             }
@@ -5853,7 +5856,7 @@ window.cleanupGradedSubmissions = function() {
         openModal('modalExamEditor');
     };
 
-    function syncEditorQuestionsFromDOM() {
+    window.syncEditorQuestionsFromDOM = function() {
         const box = document.getElementById('examEditQuestionsList');
         if (!box) return;
         const cards = box.querySelectorAll('.exam-q-card');
@@ -6012,11 +6015,15 @@ window.cleanupGradedSubmissions = function() {
                         if (!d || !Array.isArray(d.exams)) return;
 
                         const remoteUpdatedAt = Number(d.updatedAt || 0);
-                        const localUpdatedAt = Number(state.teacherRevision || 0);
+                        const localUpdatedAt = Number(localStorage.getItem('alawael_ww1_exams_updated_at') || state.examsUpdatedAt || state.teacherRevision || 0);
                         if (remoteUpdatedAt < localUpdatedAt && Array.isArray(state.exams) && state.exams.length > 0) {
                             return;
                         }
 
+                        state.examsUpdatedAt = remoteUpdatedAt;
+                        try {
+                            localStorage.setItem('alawael_ww1_exams_updated_at', String(remoteUpdatedAt));
+                        } catch (e) {}
                         state.exams = d.exams;
                         if (Array.isArray(d.deletedExamIds)) state.deletedExamIds = d.deletedExamIds;
                         if (d.examResults && typeof d.examResults === 'object') {

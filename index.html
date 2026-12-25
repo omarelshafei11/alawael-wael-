@@ -1981,6 +1981,13 @@
                     .map(s => Object.assign({ badges: [], gifts: [], submissions: {}, resetLog: {}, stars: 0, peakStars: s.stars || 0 }, s));
                 state.homeworks = (loaded.homeworks || []).filter(h => !state.deletedHomeworkIds.includes(String(h.id)));
                 state.enrichments = (loaded.enrichments || []).filter(e => !state.deletedEnrichmentIds.includes(String(e.id)));
+                state.deletedExamIds = (loaded.deletedExamIds || []).map(String);
+                if (Array.isArray(loaded.exams) && loaded.exams.length > 0) {
+                    state.exams = loaded.exams.filter(ex => !state.deletedExamIds.includes(String(ex.id)));
+                }
+                if (loaded.examResults && typeof loaded.examResults === 'object') {
+                    state.examResults = Object.assign({}, state.examResults || {}, loaded.examResults);
+                }
             }
 
             try {
@@ -5134,6 +5141,9 @@
             students: cleanStudents,
             homeworks: cleanHomeworks,
             enrichments: st.enrichments || [],
+            deletedExamIds: st.deletedExamIds || [],
+            exams: Array.isArray(st.exams) ? st.exams : [],
+            examResults: (st.examResults && typeof st.examResults === 'object') ? st.examResults : {},
             updatedAt: Date.now()
         };
     }
@@ -5505,12 +5515,14 @@ window.cleanupGradedSubmissions = function() {
 
     function ensureExamsState() {
         if (!Array.isArray(state.deletedExamIds)) state.deletedExamIds = [];
-        if (!Array.isArray(state.exams)) {
+        if (!Array.isArray(state.exams) || state.exams.length === 0) {
             try {
                 const saved = localStorage.getItem(EXAMS_STORAGE_KEY);
                 if (saved) {
                     const parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed)) state.exams = parsed;
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        state.exams = parsed.filter(e => !state.deletedExamIds.includes(String(e.id)));
+                    }
                 }
             } catch (e) {}
         }
@@ -5525,27 +5537,32 @@ window.cleanupGradedSubmissions = function() {
         }
     }
 
-    function saveExamsLocalAndCloud() {
+    async function saveExamsLocalAndCloud() {
+        ensureExamsState();
         try {
             localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(state.exams || []));
             localStorage.setItem(EXAM_RESULTS_KEY, JSON.stringify(state.examResults || {}));
         } catch (e) {}
         state.teacherRevision = Date.now();
         if (typeof saveLocalState === 'function') saveLocalState();
-        if (typeof pushStateToCloud === 'function') pushStateToCloud();
+        if (typeof pushStateToCloud === 'function') {
+            try { await pushStateToCloud(); } catch (e) {}
+        }
         try {
             if (typeof firebase !== 'undefined') {
                 const app = firebase.apps.find(a => a.name === 'alawael_ww1_app');
                 if (app) {
-                    app.firestore().collection('alawael_ww1_portal').doc('exams_store').set({
+                    await app.firestore().collection('alawael_ww1_portal').doc('exams_store').set({
                         exams: state.exams || [],
                         deletedExamIds: state.deletedExamIds || [],
                         examResults: state.examResults || {},
                         updatedAt: Date.now()
-                    }, { merge: true }).catch(() => {});
+                    }, { merge: true });
                 }
             }
-        } catch (e) {}
+        } catch (e) {
+            console.warn('Firestore exams_store save error:', e);
+        }
     }
 
     // Override switchTab cleanly to support 'exams'
@@ -5836,24 +5853,42 @@ window.cleanupGradedSubmissions = function() {
         openModal('modalExamEditor');
     };
 
+    function syncEditorQuestionsFromDOM() {
+        const box = document.getElementById('examEditQuestionsList');
+        if (!box) return;
+        const cards = box.querySelectorAll('.exam-q-card');
+        if (cards.length === 0) return;
+        editorQuestionsDraft = Array.from(cards).map((card, i) => {
+            const qInput = card.querySelector('.exam-q-text');
+            const optInputs = card.querySelectorAll('.exam-q-opt');
+            const corrSelect = card.querySelector('.exam-q-correct');
+            const options = [0, 1, 2, 3].map(oi => (optInputs[oi] ? optInputs[oi].value : ''));
+            return {
+                q: qInput ? qInput.value : '',
+                options,
+                correct: corrSelect ? Number(corrSelect.value || 0) : 0
+            };
+        });
+    }
+
     function renderEditorQuestions() {
         const box = document.getElementById('examEditQuestionsList');
         if (!box) return;
         box.innerHTML = editorQuestionsDraft.map((item, i) => `
-            <div class="p-3 rounded-2xl bg-slate-900 border border-slate-700 space-y-2">
+            <div class="exam-q-card p-3 rounded-2xl bg-slate-900 border border-slate-700 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-black text-sky-400">السؤال ${i + 1}</span>
                     <button type="button" onclick="removeQuestionFromEditor(${i})" class="text-xs text-red-400 font-bold">🗑️ حذف السؤال</button>
                 </div>
-                <input type="text" value="${escapeHtml(item.q || '')}" onchange="editorQuestionsDraft[${i}].q = this.value" placeholder="اكتب نص السؤال..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
+                <input type="text" value="${escapeHtml(item.q || '')}" oninput="syncEditorQuestionsFromDOM()" onchange="syncEditorQuestionsFromDOM()" placeholder="اكتب نص السؤال..." class="exam-q-text w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold">
                 <div class="grid grid-cols-2 gap-1.5">
                     ${[0,1,2,3].map(oi => `
-                        <input type="text" value="${escapeHtml((item.options && item.options[oi]) || '')}" onchange="if(!editorQuestionsDraft[${i}].options) editorQuestionsDraft[${i}].options=['','','','']; editorQuestionsDraft[${i}].options[${oi}] = this.value" placeholder="الخيار ${oi + 1}" class="bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+                        <input type="text" value="${escapeHtml((item.options && item.options[oi]) || '')}" oninput="syncEditorQuestionsFromDOM()" onchange="syncEditorQuestionsFromDOM()" placeholder="الخيار ${oi + 1}" class="exam-q-opt bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
                     `).join('')}
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="text-[11px] font-bold text-emerald-400">الإجابة الصحيحة:</span>
-                    <select onchange="editorQuestionsDraft[${i}].correct = Number(this.value)" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1 text-xs text-white">
+                    <select onchange="syncEditorQuestionsFromDOM()" class="exam-q-correct bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1 text-xs text-white">
                         ${[0,1,2,3].map(oi => `<option value="${oi}" ${Number(item.correct) === oi ? 'selected' : ''}>الخيار ${oi + 1}</option>`).join('')}
                     </select>
                 </div>
@@ -5862,18 +5897,25 @@ window.cleanupGradedSubmissions = function() {
     }
 
     window.addQuestionToEditor = function() {
+        syncEditorQuestionsFromDOM();
         editorQuestionsDraft.push({ q: '', options: ['', '', '', ''], correct: 0 });
         renderEditorQuestions();
+        const box = document.getElementById('examEditQuestionsList');
+        if (box && box.lastElementChild) {
+            box.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
     };
 
     window.removeQuestionFromEditor = function(idx) {
+        syncEditorQuestionsFromDOM();
         if (editorQuestionsDraft.length <= 1) { showToast('يجب أن يحتوي الاختبار على سؤال واحد على الأقل'); return; }
         editorQuestionsDraft.splice(idx, 1);
         renderEditorQuestions();
     };
 
-    window.saveExamFromEditor = function(publishNow) {
+    window.saveExamFromEditor = async function(publishNow) {
         if (typeof requireTeacherEditPermission === 'function' && !requireTeacherEditPermission()) return;
+        syncEditorQuestionsFromDOM();
         const title = (document.getElementById('examEditTitle').value || '').trim();
         const desc = (document.getElementById('examEditDesc').value || '').trim();
         const duration = Math.max(5, parseInt(document.getElementById('examEditDuration').value || '40', 10) || 40);
@@ -5905,7 +5947,7 @@ window.cleanupGradedSubmissions = function() {
             });
         }
         closeModal('modalExamEditor');
-        saveExamsLocalAndCloud();
+        await saveExamsLocalAndCloud();
         renderAdminExamsSection();
         renderHeaderState();
         showToast(publishNow ? '📤 تم حفظ الاختبار وإرساله للطلاب الآن!' : '💾 تم حفظ الاختبار كمسودة عند المعلم فقط!');
@@ -5956,35 +5998,52 @@ window.cleanupGradedSubmissions = function() {
     };
 
     // Sync exams from Firestore on boot
-    setTimeout(() => {
-        ensureExamsState();
-        renderHeaderState();
+    let examsStoreListenerAttached = false;
+    function attachExamsFirestoreListener() {
+        if (examsStoreListenerAttached) return;
         try {
             if (typeof firebase !== 'undefined') {
                 const app = firebase.apps.find(a => a.name === 'alawael_ww1_app');
                 if (app) {
+                    examsStoreListenerAttached = true;
                     app.firestore().collection('alawael_ww1_portal').doc('exams_store').onSnapshot(snap => {
                         if (!snap.exists) return;
                         const d = snap.data();
-                        if (d && Array.isArray(d.exams)) {
-                            state.exams = d.exams;
-                            if (Array.isArray(d.deletedExamIds)) state.deletedExamIds = d.deletedExamIds;
-                            if (d.examResults && typeof d.examResults === 'object') state.examResults = Object.assign({}, state.examResults || {}, d.examResults);
-                            try {
-                                localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(state.exams));
-                                localStorage.setItem(EXAM_RESULTS_KEY, JSON.stringify(state.examResults));
-                            } catch (e) {}
-                            renderHeaderState();
-                            if (activeTab === 'exams') renderStudentExamsTab();
-                            if (activeTab === 'teacher' && state.isTeacherLoggedIn) {
-                                renderAdminExamsSection();
-                                renderAdminExamResults();
-                            }
+                        if (!d || !Array.isArray(d.exams)) return;
+
+                        const remoteUpdatedAt = Number(d.updatedAt || 0);
+                        const localUpdatedAt = Number(state.teacherRevision || 0);
+                        if (remoteUpdatedAt < localUpdatedAt && Array.isArray(state.exams) && state.exams.length > 0) {
+                            return;
+                        }
+
+                        state.exams = d.exams;
+                        if (Array.isArray(d.deletedExamIds)) state.deletedExamIds = d.deletedExamIds;
+                        if (d.examResults && typeof d.examResults === 'object') {
+                            state.examResults = Object.assign({}, state.examResults || {}, d.examResults);
+                        }
+                        try {
+                            localStorage.setItem(EXAMS_STORAGE_KEY, JSON.stringify(state.exams));
+                            localStorage.setItem(EXAM_RESULTS_KEY, JSON.stringify(state.examResults));
+                        } catch (e) {}
+                        if (typeof saveLocalState === 'function') saveLocalState();
+                        renderHeaderState();
+                        if (activeTab === 'exams') renderStudentExamsTab();
+                        if (activeTab === 'teacher' && state.isTeacherLoggedIn) {
+                            renderAdminExamsSection();
+                            renderAdminExamResults();
                         }
                     });
                 }
             }
         } catch (e) {}
+    }
+
+    setTimeout(() => {
+        ensureExamsState();
+        renderHeaderState();
+        attachExamsFirestoreListener();
+        setTimeout(attachExamsFirestoreListener, 2500);
     }, 1200);
 })();
 </script>

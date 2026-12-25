@@ -13,7 +13,7 @@
     <link id="dynamicManifestLink" rel="manifest" href="">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
@@ -74,6 +74,24 @@
             50% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.5); }
         }
         .ideal-glow { animation: pulseGlow 3s infinite; }
+        .exam-naskh-font,
+        #solveExamQuestionsArea,
+        #solveExamQuestionsArea .exam-question-text,
+        #solveExamQuestionsArea button,
+        #examEditQuestionsList .exam-q-text,
+        #examEditQuestionsList .exam-q-opt {
+            font-family: 'Noto Naskh Arabic', 'Traditional Arabic', 'Simplified Arabic', serif !important;
+            line-height: 1.9 !important;
+            letter-spacing: 0 !important;
+        }
+        #solveExamQuestionsArea .exam-question-text {
+            font-size: 1.15rem !important;
+            font-weight: 700 !important;
+        }
+        #solveExamQuestionsArea button {
+            font-size: 1.05rem !important;
+            font-weight: 700 !important;
+        }
         .gift-chip-active {
             background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.22)) !important;
             border-color: #fbbf24 !important;
@@ -5683,7 +5701,7 @@ window.cleanupGradedSubmissions = function() {
         const area = document.getElementById('solveExamQuestionsArea');
         area.innerHTML = ex.questions.map((item, qIdx) => `
             <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2.5">
-                <div class="text-xs sm:text-sm font-black text-white leading-relaxed">
+                <div class="exam-question-text text-sm sm:text-base font-bold text-white leading-loose">
                     <span class="inline-block px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 text-[11px] ml-1.5">${qIdx + 1}</span>
                     ${escapeHtml(item.q)}
                 </div>

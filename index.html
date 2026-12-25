@@ -5283,24 +5283,32 @@
 window.connectSseStreams = function() { console.log('Old SSE disabled for speed'); };
 window.connectMqttBrokers = function() { console.log('Old MQTT disabled for speed'); };
 
-// 2. دالة آمنة ومباشرة لتفريغ الحلول المصححة القديمة فقط (مع حفظ النجوم والطلاب والهدايا)
+// 2. دالة آمنة ومباشرة لتفريغ الحلول المصححة القديمة نهائياً من المتصفح ومن Firebase Firestore
 window.cleanupGradedSubmissions = function() {
     if (typeof requireTeacherEditPermission === 'function' && !requireTeacherEditPermission()) return;
     openConfirmModal(
         'تفريغ الحلول المصححة القديمة',
-        'سيتم حذف سجل الحلول المصححة سابقاً لتخفيف الموقع وتسريعه، مع الاحتفاظ الكامل بجميع الطلاب وأرقامهم السرية ونجومهم وهداياهم والواجبات المنشورة. هل تريد المتابعة؟',
+        'سيتم حذف سجل الحلول المصححة سابقاً نهائياً من الجهاز ومن السحابة (Firebase)، مع الاحتفاظ الكامل بجميع الطلاب وأرقامهم السرية ونجومهم وهداياهم والواجبات المنشورة. هل تريد المتابعة؟',
         async () => {
             let removed = 0;
+            const nowTs = Date.now();
+            const docIdsToDelete = [];
+
             (state.students || []).forEach(s => {
                 const subs = s.submissions || {};
                 const keepSubs = {};
+                if (!s.resetLog) s.resetLog = {};
+
                 Object.keys(subs).forEach(hwId => {
                     if (subs[hwId] && subs[hwId].reviewStatus === 'pending') {
                         keepSubs[hwId] = subs[hwId];
                     } else {
                         removed++;
+                        s.resetLog[hwId] = nowTs; // منع إعادة دمج الحل المحذوف
+                        docIdsToDelete.push(`${s.id}__${hwId}`);
                     }
                 });
+
                 let hwKeptStars = 0;
                 Object.values(keepSubs).forEach(sub => hwKeptStars += Number(sub.earnedStars || 0));
                 let giftStars = 0;
@@ -5311,17 +5319,52 @@ window.cleanupGradedSubmissions = function() {
                 s.peakStars = currentStars;
                 s.submissions = keepSubs;
             });
+
             if (typeof progressVault === 'object') {
                 Object.keys(progressVault).forEach(sid => {
-                    if (progressVault[sid]) progressVault[sid].submissions = {};
+                    if (progressVault[sid]) {
+                        progressVault[sid].submissions = {};
+                        if (!progressVault[sid].resetLog) progressVault[sid].resetLog = {};
+                        docIdsToDelete.forEach(pair => {
+                            const [pSid, pHwId] = pair.split('__');
+                            if (pSid === sid) progressVault[sid].resetLog[pHwId] = nowTs;
+                        });
+                    }
                 });
                 saveProgressVault();
             }
-            state.teacherRevision = Date.now();
+
+            // حذف الحلول المصححة نهائياً من مجموعة submissions في Firestore
+            try {
+                if (typeof firebase !== 'undefined') {
+                    const app = firebase.apps.find(a => a.name === 'alawael_ww1_app');
+                    if (app) {
+                        const db = app.firestore();
+                        const subsCol = db.collection('alawael_ww1_portal').doc('state').collection('submissions');
+                        const snap = await subsCol.get();
+                        const batch = db.batch();
+                        let batchCount = 0;
+                        snap.forEach(doc => {
+                            const d = doc.data() || {};
+                            if (d.reviewStatus !== 'pending' || docIdsToDelete.includes(doc.id)) {
+                                batch.delete(doc.ref);
+                                batchCount++;
+                            }
+                        });
+                        if (batchCount > 0) {
+                            await batch.commit();
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn('Firestore cleanup error:', err);
+            }
+
+            state.teacherRevision = nowTs;
             saveLocalState();
             await pushStateToCloud();
             renderAllUI();
-            showToast(`✅ تم مسح ${removed} حلاً قديماً مع الحفاظ الكامل على نجوم الطلاب!`, 5000);
+            showToast(`✅ تم مسح ${removed} حلاً قديماً نهائياً من الجهاز ومن Firebase مع حفظ نجوم الطلاب!`, 5000);
         }
     );
 };

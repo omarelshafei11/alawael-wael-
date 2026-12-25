@@ -1221,12 +1221,18 @@
     <!-- Modal: Solve Exam (Student) -->
     <div id="modalSolveExam" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2.5 overflow-y-auto">
         <div class="bg-navy-800 border border-gold-500/45 rounded-3xl w-full max-w-2xl p-4 sm:p-6 space-y-4 my-auto max-h-[94vh] overflow-y-auto shadow-2xl">
-            <div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
-                <div>
+            <div class="sticky top-0 z-10 bg-navy-800/95 backdrop-blur flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 pt-1">
+                <div class="min-w-0">
                     <span class="inline-block px-2.5 py-0.5 rounded-full bg-gold-500/20 text-gold-300 text-[10px] font-black mb-1">اختبار شامل — محاولة واحدة</span>
                     <h3 id="solveExamTitle" class="text-base sm:text-lg font-black text-white"></h3>
                 </div>
-                <button type="button" onclick="closeModal('modalSolveExam')" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 shrink-0">✕</button>
+                <div class="flex items-center gap-2 shrink-0">
+                    <div id="solveExamTimerWrap" class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-sky-500/15 border border-sky-400/45 text-sky-300 text-xs sm:text-sm font-black shadow">
+                        <i class="fa-solid fa-clock"></i>
+                        <span id="solveExamTimerDisplay" dir="ltr">40:00</span>
+                    </div>
+                    <button type="button" onclick="closeSolveExamModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 shrink-0">✕</button>
+                </div>
             </div>
             <div id="solveExamQuestionsArea" class="space-y-4"></div>
             <div id="solveExamResultBox" class="hidden p-4 rounded-2xl text-center space-y-1.5"></div>
@@ -5530,6 +5536,59 @@ window.cleanupGradedSubmissions = function() {
     let editorQuestionsDraft = [];
     let currentSolvingExam = null;
     let solvingExamAnswers = {};
+    let examTimerInterval = null;
+    let examRemainingSeconds = 0;
+
+    function formatExamTime(totalSec) {
+        const sec = Math.max(0, Math.floor(totalSec));
+        const hrs = Math.floor(sec / 3600);
+        const mins = Math.floor((sec % 3600) / 60);
+        const secs = sec % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+    }
+
+    function updateExamTimerUI() {
+        const wrap = document.getElementById('solveExamTimerWrap');
+        const disp = document.getElementById('solveExamTimerDisplay');
+        if (!wrap || !disp) return;
+        disp.textContent = formatExamTime(examRemainingSeconds);
+
+        if (examRemainingSeconds <= 60) {
+            wrap.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-red-600/25 border border-red-500 text-red-300 text-xs sm:text-sm font-black shadow animate-pulse';
+        } else if (examRemainingSeconds <= 300) {
+            wrap.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-500/20 border border-amber-400 text-amber-300 text-xs sm:text-sm font-black shadow';
+        } else {
+            wrap.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-sky-500/15 border border-sky-400/45 text-sky-300 text-xs sm:text-sm font-black shadow';
+        }
+    }
+
+    function stopExamTimer() {
+        if (examTimerInterval) {
+            clearInterval(examTimerInterval);
+            examTimerInterval = null;
+        }
+    }
+
+    function startExamTimer(durationMinutes) {
+        stopExamTimer();
+        examRemainingSeconds = Math.max(60, (parseInt(durationMinutes, 10) || 40) * 60);
+        updateExamTimerUI();
+        examTimerInterval = setInterval(() => {
+            examRemainingSeconds--;
+            updateExamTimerUI();
+            if (examRemainingSeconds <= 0) {
+                stopExamTimer();
+                showToast('⏰ انتهى وقت الاختبار! تم اعتماد إجاباتك تلقائياً.');
+                window.submitFinalExam(true);
+            }
+        }, 1000);
+    }
+
+    window.closeSolveExamModal = function() {
+        stopExamTimer();
+        closeModal('modalSolveExam');
+    };
 
     function ensureExamsState() {
         if (!Array.isArray(state.deletedExamIds)) state.deletedExamIds = [];
@@ -5717,6 +5776,7 @@ window.cleanupGradedSubmissions = function() {
         `).join('');
 
         openModal('modalSolveExam');
+        startExamTimer(ex.duration || 40);
     };
 
     window.selectExamAnswer = function(qIdx, oIdx) {
@@ -5727,15 +5787,16 @@ window.cleanupGradedSubmissions = function() {
         });
     };
 
-    window.submitFinalExam = function() {
+    window.submitFinalExam = function(isAutoSubmit = false) {
         ensureExamsState();
         const std = (state.students || []).find(s => String(s.id) === String(state.currentStudentId));
         if (!std || !currentSolvingExam) return;
         const total = currentSolvingExam.questions.length;
-        if (Object.keys(solvingExamAnswers).length < total) {
+        if (!isAutoSubmit && Object.keys(solvingExamAnswers).length < total) {
             showToast(`الرجاء الإجابة على جميع الأسئلة (${Object.keys(solvingExamAnswers).length}/${total}) قبل الاعتماد!`);
             return;
         }
+        stopExamTimer();
         let score = 0;
         currentSolvingExam.questions.forEach((q, idx) => {
             if (Number(solvingExamAnswers[idx]) === Number(q.correct)) score++;

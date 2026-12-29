@@ -5709,8 +5709,15 @@ window.cleanupGradedSubmissions = function() {
             const resKey = currentStudent ? `${currentStudent.id}__${ex.id}` : null;
             const existingRes = (resKey && state.examResults && state.examResults[resKey]) ? state.examResults[resKey] : null;
             const actionHtml = existingRes
-                ? `<div class="w-full py-2.5 px-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs font-black text-center">
-                        ✅ تم إتمام الاختبار — درجتك: ${existingRes.score}/${existingRes.total} (${existingRes.percent}%)
+                ? `<div class="space-y-2">
+                        <div class="w-full py-2.5 px-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs font-black text-center">
+                            ✅ تم إتمام الاختبار — درجتك: ${existingRes.score}/${existingRes.total} (${existingRes.percent}%)
+                        </div>
+                        <button type="button" onclick="openExamReviewModal('${ex.id}')"
+                            class="w-full py-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/45 text-sky-300 text-xs font-black flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-eye"></i>
+                            <span>عرض الحل النموذجي ومراجعة إجاباتك</span>
+                        </button>
                    </div>`
                 : `<button type="button" onclick="openSolveExamModal('${ex.id}')"
                         class="w-full py-2.5 rounded-xl bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-navy-950 text-xs font-black shadow">
@@ -5804,6 +5811,11 @@ window.cleanupGradedSubmissions = function() {
         const percent = Math.round((score / Math.max(1, total)) * 100);
         const earnedStars = score;
         const resKey = `${std.id}__${currentSolvingExam.id}`;
+        const savedAnswersCopy = {};
+        Object.keys(solvingExamAnswers).forEach(k => {
+            savedAnswersCopy[k] = Number(solvingExamAnswers[k]);
+        });
+
         state.examResults[resKey] = {
             studentId: String(std.id),
             studentName: std.name,
@@ -5813,6 +5825,7 @@ window.cleanupGradedSubmissions = function() {
             total,
             percent,
             earnedStars,
+            answers: savedAnswersCopy,
             submittedAt: new Date().toLocaleString('ar-SA'),
             submittedTs: Date.now()
         };
@@ -5829,15 +5842,115 @@ window.cleanupGradedSubmissions = function() {
             <div class="text-lg font-black text-emerald-400">🎉 تم إرسال إجاباتك بنجاح يا بطل!</div>
             <div class="text-sm font-black text-white">درجتك: ${score} من ${total} (${percent}%)</div>
             <div class="text-xs font-bold text-gold-400">حصلت على ⭐ ${earnedStars} نجمة!</div>
+            <div class="text-[11px] text-sky-300 font-bold pt-1">👇 راجع الحل النموذجي وإجاباتك بالأسفل</div>
         `;
+        renderExamReviewQuestions(currentSolvingExam, savedAnswersCopy);
+        if (resBox && typeof resBox.scrollIntoView === 'function') {
+            resBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
         const submitBtn = document.getElementById('submitFinalExamBtn');
         submitBtn.disabled = true;
         submitBtn.className = "w-full py-3.5 rounded-2xl bg-slate-800 text-slate-400 border border-slate-700 font-bold text-xs cursor-not-allowed";
+        submitBtn.innerHTML = `<i class="fa-solid fa-check-double text-emerald-400"></i><span>تم اعتماد الإجابات ورصد الدرجة (${score}/${total})</span>`;
 
         if (typeof playCelebrationChime === 'function') playCelebrationChime(true);
         if (typeof speakArabicPraise === 'function') speakArabicPraise(`أحسنت يا بطل ${std.name}، حصلت على ${score} من ${total}`);
         renderStudentExamsTab();
         renderHeaderState();
+    };
+
+    window.renderExamReviewQuestions = function(ex, studentAnswers) {
+        const area = document.getElementById('solveExamQuestionsArea');
+        if (!area || !ex || !Array.isArray(ex.questions)) return;
+        const ansMap = studentAnswers && typeof studentAnswers === 'object' ? studentAnswers : {};
+        area.innerHTML = ex.questions.map((item, qIdx) => {
+            const hasStudentAns = ansMap[qIdx] !== undefined && ansMap[qIdx] !== null;
+            const studentChoice = hasStudentAns ? Number(ansMap[qIdx]) : -1;
+            const correctChoice = Number(item.correct);
+            const isCorrect = hasStudentAns && studentChoice === correctChoice;
+            const cardBorder = isCorrect ? 'border-emerald-500/60' : 'border-red-500/50';
+            const statusBadge = isCorrect
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">✅ إجابة صحيحة</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 text-[10px] font-black">${hasStudentAns ? '❌ إجابة خاطئة' : '⚠️ لم تتم الإجابة'}</span>`;
+
+            return `
+                <div class="p-3.5 rounded-2xl bg-slate-900/95 border-2 ${cardBorder} space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="exam-question-text text-sm sm:text-base font-bold text-white leading-loose">
+                            <span class="inline-block px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 text-[11px] ml-1.5">${qIdx + 1}</span>
+                            ${escapeHtml(item.q)}
+                        </div>
+                        ${statusBadge}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${(item.options || []).map((opt, oIdx) => {
+                            const isOptCorrect = oIdx === correctChoice;
+                            const isOptStudentWrong = hasStudentAns && oIdx === studentChoice && !isOptCorrect;
+                            let optCls = 'p-2.5 rounded-xl bg-slate-950 border-2 border-slate-800 text-slate-400 text-xs sm:text-sm font-bold text-right';
+                            let tagHtml = '';
+                            if (isOptCorrect) {
+                                optCls = 'p-2.5 rounded-xl bg-emerald-950/75 border-2 border-emerald-400 text-emerald-200 text-xs sm:text-sm font-black text-right';
+                                tagHtml = hasStudentAns && oIdx === studentChoice
+                                    ? `<span class="block text-[10px] text-emerald-300 mt-0.5">✅ إجابتك (صحيحة)</span>`
+                                    : `<span class="block text-[10px] text-emerald-300 mt-0.5">✅ الإجابة الصحيحة</span>`;
+                            } else if (isOptStudentWrong) {
+                                optCls = 'p-2.5 rounded-xl bg-red-950/75 border-2 border-red-400 text-red-200 text-xs sm:text-sm font-black text-right';
+                                tagHtml = `<span class="block text-[10px] text-red-300 mt-0.5">❌ إجابتك</span>`;
+                            }
+                            return `
+                                <div class="${optCls}">
+                                    ${escapeHtml(opt)}
+                                    ${tagHtml}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    };
+
+    window.openExamReviewModal = function(examId) {
+        ensureExamsState();
+        const std = (state.students || []).find(s => String(s.id) === String(state.currentStudentId));
+        if (!std) {
+            showToast('الرجاء تسجيل دخولك كطالب أولاً!');
+            return;
+        }
+        const ex = (state.exams || []).find(e => String(e.id) === String(examId));
+        if (!ex) return;
+        const resKey = `${std.id}__${ex.id}`;
+        const existingRes = state.examResults && state.examResults[resKey];
+        if (!existingRes) return;
+
+        stopExamTimer();
+        currentSolvingExam = ex;
+        document.getElementById('solveExamTitle').textContent = `مراجعة الحل: ${ex.title}`;
+        const timerWrap = document.getElementById('solveExamTimerWrap');
+        const timerDisp = document.getElementById('solveExamTimerDisplay');
+        if (timerWrap && timerDisp) {
+            timerDisp.textContent = 'مراجعة الحل';
+            timerWrap.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 text-xs sm:text-sm font-black shadow';
+        }
+
+        const resBox = document.getElementById('solveExamResultBox');
+        resBox.classList.remove('hidden');
+        resBox.className = 'p-4 rounded-2xl bg-emerald-950/75 border border-emerald-500/50 text-center space-y-1.5';
+        resBox.innerHTML = `
+            <div class="text-base sm:text-lg font-black text-emerald-400">📋 مراجعة الحل النموذجي وإجاباتك</div>
+            <div class="text-sm font-black text-white">درجتك: ${existingRes.score} من ${existingRes.total} (${existingRes.percent}%)</div>
+            ${!existingRes.answers ? `<div class="text-[11px] text-amber-300 font-bold">ملاحظة: يظهر الحل النموذجي باللون الأخضر (تم تسجيل هذا الاختبار قبل حفظ إجابات الطالب تفصيلياً).</div>` : ''}
+        `;
+
+        window.renderExamReviewQuestions(ex, existingRes.answers || {});
+
+        const submitBtn = document.getElementById('submitFinalExamBtn');
+        submitBtn.disabled = false;
+        submitBtn.onclick = function() { closeSolveExamModal(); };
+        submitBtn.className = "w-full py-3.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-sm shadow flex items-center justify-center gap-2";
+        submitBtn.innerHTML = `<i class="fa-solid fa-check"></i><span>إغلاق مراجعة الحل</span>`;
+
+        openModal('modalSolveExam');
     };
 
     window.renderAdminExamsSection = function() {
